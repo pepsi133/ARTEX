@@ -26,6 +26,14 @@ git diff --stat 9c5069c6 HEAD -- . ':!security-audit' ':!README.md'
 
 Then run `git diff 9c5069c6 HEAD -- README.md`. It must show only the added notice at the top.
 
+The script `verify-fork.sh` in this directory does both checks in one step. It also checks that the fork contains the audited commit, and that the commit is in `upstream/main` if you have that remote. It uses only git and standard shell tools, and it runs no repository code. Run it from the repository root:
+
+```
+sh security-audit/verify-fork.sh 9c5069c6
+```
+
+It ends with `RESULT: PASS` or `RESULT: FAIL`.
+
 When you merge later upstream commits, review them in a new folder named with the new upstream head. Then use that commit id in the command.
 
 ## Disclaimer
