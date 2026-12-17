@@ -148,33 +148,9 @@ This audit did not assess the retention or training terms of any recipient.
 9. Disable GitHub Actions on the fork, or keep its secrets empty.
 10. Do not run `npm`, `go test`, `scripts/verify.sh` or other repository tooling on the host. `go test ./...` can run destructive SQL against a live ARTEX database, and tests run repository scripts (M9).
 
-## 5. The 42 newer upstream commits: can the fork take them?
+## 5. The 42 newer upstream commits
 
-Range: `e9d4217e..9c5069c6` (`upstream/main` on 2026-12-17), 42 commits, 279 files. Three agents read the diffs. Reports: `reports/12-upstream-infra-deps.md`, `reports/13-upstream-server-sandbox.md`, `reports/14-upstream-agent-db-web.md`.
-
-**Result: the agents found no malware, no hidden destination, no new binary and no change of the Norma pin. But one commit weakens the approval model and lets an agent widen its own network scope. Take the update only with the conditions below.**
-
-| Change | Commit | Effect |
-|---|---|---|
-| **Chat Turbo, on by default** | `884a7726` | Migration 0040 adds `turbo BOOLEAN NOT NULL DEFAULT true` to conversations. Every existing and new chat then auto-accepts "ask" rules and target-gate requests. Deny rules and human-only rules still hold. |
-| **Turbo tasks approve their own egress scope** | `884a7726` | In a Turbo task, scope rows that the agent requests, and every asset that a worker records (`AddAutoScope`, `agent/worker.go:644`, `agent/tools_insert.go:441`), become operator-approved with no human. Only these are refused: `0.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, the cloud metadata addresses, `::/128`, `::1/128`, `::ffff:0:0/96`, `fe80::/10`, the management-overlay prefixes and their NAT64 forms (`sandbox/never.go:16-17`), and block rules. Domains are checked against block rules only. Company, ICP, keyword and app rows are promoted with no check (`db/turbo.go:290-291`). Private ranges (10/8, 172.16/12, 192.168/16) can be promoted and then reach egress. Hostile target content can steer the agent to do this. The update keeps Turbo on by default for new tasks (H6), so this applies to every task that the operator does not switch off. |
-| **The `rm` deny rule is narrower** | `884a7726` | The rule "Delete critical system directories" now denies only `/`, `/*` and the named system trees such as `/etc`. The old rule matched every `rm` on an absolute path. Most `rm -rf` spellings stay denied by the rule "Recursive force delete" (upstream `db/db.go:474`). "Destructive system commands" (upstream `db/db.go:781`) matches only when the flags come directly before a path that starts with `/`. No enabled deny rule matches `rm -r` without `-f`, plain `rm`, or `rm -r /home -f` (flag after the path), on `/home`, `/opt`, `/mnt`, `/workspace` or on root-wide globs such as `/*/`, `/?*`, `/[a-z]*`, `/e*` and `/{etc,usr}`. The seed rewrites the rule only in rows that still carry the unmodified old pattern (upstream `db/db.go:1053-1054`). |
-| A skill reverses a conduct rule | `984b46e7` | `skills/ai-app-security` now tells the agent to try filter bypass phrasing against target AI applications. This is a rules-of-engagement matter. |
-| New Android device skill, visible by default | `d25ae584`, `4a7d04d1` | It acts on an attached device with `adb` and Frida. No command targets the host. |
-| Opt-in OpenTelemetry export | `b6d2c1b2` | Off unless `OTEL_EXPORTER_OTLP_ENDPOINT` or the traces variant is set. Compose reads these from the shell, so an exported variable turns it on. 16 new Go modules. Prompts and keys are not exported. Reply text needs a second switch. |
-| Opt-in headed browser | `e08bdb61` | Off by default. If on, an agent-driven Chromium gets the X display of the operator. |
-| **Fix:** Landlock applied to worker commands | `ee276d07` | Closes M4. The default `enforce` does not fail closed. `ARTEX_LANDLOCK=required` does. Rebuild all images together. |
-| **Fixes:** key file modes, exec stream isolation, prompt-injection hardening, architecture check, finding status needs human approval | `de53ad82`, `c64a958f`, `96b7b5d9`, `90401284`, `a05a4a73`, `b2c5a4c6`, `067f2bb1` | Reduce risk. |
-
-Conditions for the update:
-
-1. After the migration, set Turbo off on every chat, and create tasks with Turbo explicitly off. The task default stays on after the update.
-2. Add your own deny rule for `rm -r` and plain `rm` on top-level directories if the old broad rule mattered to you.
-3. Make sure that no `OTEL_*` variable is set in the shell or in `.env`. Leave `ARTEX_BROWSER_HEADED` unset.
-4. Rebuild the panel, runner, worker and egress-proxy images together. Set `ARTEX_LANDLOCK=required`.
-5. Check the new `go.sum` lines against the Go checksum database on a networked machine. This audit did not.
-
-Not checked for the update: the content of the 16 new Go modules, and the Landlock package itself.
+The review of `e9d4217e..9c5069c6` is a separate document: `../2026-12-17_9c5069c6/REPORT.md`. Its raw reports 12 to 14 moved with it. In short, the agents found no malware in the 42 commits. But commit `884a7726` turns Turbo on for every chat, lets a Turbo task approve its own network scope, private ranges included, and narrows an `rm` deny rule. Commit `ee276d07` partly fixes M4. Take the update only with the conditions in that document.
 
 ## 6. Coverage and limits
 
@@ -192,7 +168,7 @@ Not checked for the update: the content of the 16 new Go modules, and the Landlo
 | Published indicators | 2072 | `reports/08-published-indicators.md` |
 | Norma v0.4.14, network and execution | 239 | `reports/09-norma-network.md`, `reports/10-norma-exec.md` |
 | `meteorjson` wheels | 3 wheels | `reports/11-meteorjson-wheels.md` |
-| Upstream update | 279 changed files | `reports/12` to `reports/14` |
+| Upstream update | 279 changed files | `../2026-12-17_9c5069c6/reports/12` to `14` |
 | Norma weaknesses reachable in ARTEX | call sites | `reports/15-norma-wiring-in-artex.md` |
 | Adversarial review of this report | attempts A1 to A9, section 8 | `reports/16-adversarial-review.md` |
 | Second pass, backend (server, sandbox, cmd, notify, db) | 163 files (79 non-test Go files, about 40 percent of their lines read) | `reports/17-second-pass-backend.md` |
@@ -228,6 +204,7 @@ Not checked for the update: the content of the 16 new Go modules, and the Landlo
 ## 7. Other material in this directory
 
 - `reports/` holds the raw reports of the audit agents. They are the evidence for this document. Where a raw report and this document disagree, this document records the cross-checked position or names the disagreement.
+- `../2026-12-17_9c5069c6/` holds the review of the 42 newer upstream commits.
 - `removed-features/` is a separate study by other agents of what was probably removed or withheld before publication. It is not part of this audit and was not reviewed by the audit lead.
 - `README.md` describes how the audit was produced.
 - Section 8 below records the adversarial review and the checks of the changes it caused.
