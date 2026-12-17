@@ -63,7 +63,11 @@ One read-only agent read the workflow files at both commits (`reports/25-ci-work
 - The 42 commits change only `ci.yml` (job split, a new image source `public.ecr.aws`) and `bot.sh`. Triggers and secrets stay the same.
 - State on 2026-12-17: the fork had no secrets, variables or environments. The owner turned Actions off for the fork.
 
-## 4. Coverage and limits
+## 4. Removed or withheld features
+
+A separate study asks which tools and features were removed or withheld from the public ARTEX, mainly to make it safer for a broad audience. Start at `removed-features/00-removed-for-safety.md`. One agent wrote it in a Herdr pane. An independent reviewer tried to break it (`removed-features/90-adversarial-review.md`), and a third agent checked the corrections (`removed-features/91-correction-check.md`). The author applied all findings. It replaces the first study of the base audit.
+
+## 5. Coverage and limits
 
 - Three agents read the diffs of the 42 commits (reports 12 to 14). They did not read the unchanged code again.
 - The adversarial review of the base audit (attempt A7, base report section 8) and the checks in base reports 20 to 22 tested the statements on commit `884a7726`. The `rm` row and the refused address list come from those checks.

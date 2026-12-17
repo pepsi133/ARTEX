@@ -12,8 +12,8 @@ The table lists the newest audit first. The order number decides which audit is 
 
 | Order | Folder | Date | Commit | Scope |
 |---|---|---|---|---|
-| 2 (latest) | `2026-12-17_9c5069c6/` | 2026-12-17 | `9c5069c6` | Review of the 42 upstream commits `e9d4217e..9c5069c6`, on top of the full audit. |
-| 1 | `2026-12-17_e9d4217e/` | 2026-12-17 | `e9d4217e` | Full static audit of this fork before first use. Also holds a separate study of removed or withheld features. |
+| 2 (latest) | `2026-12-17_9c5069c6/` | 2026-12-17 | `9c5069c6` | Review of the 42 upstream commits `e9d4217e..9c5069c6`, on top of the full audit. Also holds the study of features removed or withheld, mainly for safety ([`2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md`](2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md)). |
+| 1 | `2026-12-17_e9d4217e/` | 2026-12-17 | `e9d4217e` | Full static audit of this fork before first use. |
 
 ## Audited code and this fork
 

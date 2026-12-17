@@ -205,7 +205,7 @@ The review of `e9d4217e..9c5069c6` is a separate document: `../2026-12-17_9c5069
 
 - `reports/` holds the raw reports of the audit agents. They are the evidence for this document. Where a raw report and this document disagree, this document records the cross-checked position or names the disagreement.
 - `../2026-12-17_9c5069c6/` holds the review of the 42 newer upstream commits.
-- `removed-features/` is a separate study by other agents of what was probably removed or withheld before publication. It is not part of this audit and was not reviewed by the audit lead.
+- A separate study of what was probably removed or withheld before publication first lived in `removed-features/`. A new, reviewed study replaced it in `../2026-12-17_9c5069c6/removed-features/`.
 - `README.md` describes how the audit was produced.
 - Section 8 below records the adversarial review and the checks of the changes it caused.
 

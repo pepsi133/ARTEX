@@ -6,7 +6,6 @@ Audit trail for the review of this fork before its first use, at commit `e9d4217
 |---|---|
 | `REPORT.md` | The consolidated audit report: result, findings, conditions for use, coverage and limits. Start here. |
 | `reports/` | Raw reports of the audit agents, numbered by scope. |
-| `removed-features/` | A separate study of features, tools and instructions that were probably removed or withheld before publication. Not part of the audit. |
 
 ## How it was produced
 
@@ -14,7 +13,7 @@ Audit trail for the review of this fork before its first use, at commit `e9d4217
 - The repository was treated as untrusted. Nothing in it was executed. The lead session read repository content only through subagents.
 - Audit agents: read-only agents (no file edit tools), one per scope. Reports 00 to 15 ran on Claude Fable 5.2. Reports 16 to 23 ran on Claude Opus 5.5.
 - Web research: one agent with web access and no disk access.
-- Removed-features study: three agents on Claude Opus 5.5 at medium effort, each with write access to one file in `removed-features/` only. The operator asked for Opus 5.0. The agent tool offered no way to select it, and it resolved the `opus` option to Opus 5.5.
+- Removed-features study: a first version by three agents lived here. A new study replaced it in `../2026-12-17_9c5069c6/removed-features/`. Git history keeps the first version.
 - External data fetched as data, never executed: the Norma module zip from `proxy.golang.org` (hash checked against `go.sum`), three wheels and metadata from PyPI (hashes checked against the lock file), repository metadata from the GitHub API, and `upstream/main` by `git fetch`.
 - An independent agent then tried to break the conclusions of `REPORT.md` (report 16). Three more fresh agents checked each passage that changed because of it (reports 20 to 22). A last agent read the report as an outside security specialist (report 23). Section 8 of the report gives the results.
 
