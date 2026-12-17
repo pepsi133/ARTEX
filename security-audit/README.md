@@ -7,6 +7,21 @@ Each audit has its own folder, named `<date>_<commit>`: the date of the audit an
 | `2026-12-17_e9d4217e/` | 2026-12-17 | `e9d4217e` | Full static audit of this fork before first use. Also holds a separate study of removed or withheld features. |
 | `2026-12-17_9c5069c6/` | 2026-12-17 | `9c5069c6` | Review of the 42 upstream commits `e9d4217e..9c5069c6`, on top of the full audit. Latest. |
 
-Read the full audit first, then the review of the update. No audit here guarantees that the tool is safe. Each report lists what it did not cover.
+Read the full audit first, then the review of the update.
+
+## Disclaimer
+
+These audits are a best-effort review by AI agents. They read the source without running it. No human has yet checked the code or the findings. They give no guarantee that the tool is safe, now or after any update.
+
+Treat this whole repository, and every image and dependency that it pulls, as potentially malicious. The audits are an attempt to give the industry a version of ARTEX with a documented review. They do not certify it.
+
+The tool can harm its users in ways that these audits cannot detect, for example:
+
+- code that the agents only searched with patterns or did not read
+- third-party code, prebuilt images and downloads at build time
+- the behavior of the LLM when target content holds a prompt injection
+- later upstream updates that no audit here covers.
+
+Each report lists what it did not cover and the conditions for use. Read them before you run the tool, and run it only in an isolated machine.
 
 When you take later upstream commits, add a new folder for their review. Do not rewrite an old folder, except to correct an error, and say so in the commit message.
