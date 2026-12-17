@@ -93,11 +93,11 @@ The order of steps 2 to 7 is deliberate: the reviews see the complete report.
 
 ## Calibrate each recommendation
 
-The conditions for use set a baseline: a dedicated, disposable virtual machine on a network segment that the operator controls, with a scope firewall. Write every action against that baseline.
+The conditions for use set a baseline: a dedicated, disposable virtual machine on a network segment that the operator controls. A scope firewall on that segment lets the virtual machine reach only the engagement scope and the LLM endpoint. Write every action against that baseline.
 
 - State what an attacker gains on top of the baseline. A hostile target can steer the LLM, so assume that it can.
 - The tier is the first word of each "What to do" cell:
-  - **Required**: without it, an attacker leaves the virtual machine or the engagement scope.
+  - **Required**: without it, an attacker leaves the virtual machine or the engagement scope, engagement data reaches a party that the engagement does not allow, or the audit no longer applies.
   - **Recommended**: it protects a named asset inside the virtual machine, such as LLM keys, findings or target credentials.
   - **Optional**: a second control for an asset that another action already protects.
 - Write "never" only when the action defeats the baseline itself. Otherwise name the condition under which it is acceptable.

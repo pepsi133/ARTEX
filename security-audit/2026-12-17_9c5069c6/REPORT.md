@@ -31,14 +31,14 @@ Range: `e9d4217e..9c5069c6` (`upstream/main` on 2026-12-17), 42 commits, 279 fil
 | **Fix:** Landlock applied to worker commands | `ee276d07` | Partly closes M4 of the base audit. The default `enforce` does not fail closed. `ARTEX_LANDLOCK=required` does. Rebuild all images together. |
 | **Fixes:** key file modes, exec stream isolation, prompt-injection hardening, architecture check, finding status needs human approval | `de53ad82`, `c64a958f`, `96b7b5d9`, `90401284`, `a05a4a73`, `b2c5a4c6`, `067f2bb1` | Reduce risk. |
 
-Conditions for the update:
+Conditions for the update. Each starts with its tier, as defined in section 3 of the base report:
 
-1. After the migration, set Turbo off on every chat, and create tasks with Turbo explicitly off. The task default stays on after the update.
-2. Add your own deny rule for `rm -r` and plain `rm` on top-level directories if the old broad rule mattered to you.
-3. Make sure that no `OTEL_*` variable is set in the shell or in `.env`. Leave `ARTEX_BROWSER_HEADED` unset.
-4. Rebuild the panel, runner, worker and egress-proxy images together. Set `ARTEX_LANDLOCK=required`.
-5. Check the new `go.sum` lines against the Go checksum database on a networked machine. This audit did not.
-6. Keep GitHub Actions off on the fork, or keep its secrets empty and its workflow token read-only (section 3).
+1. **Required** when no firewall on the network segment holds the scope, otherwise **Recommended:** after the migration, set Turbo off on every chat and task. The task default stays on after the update, unless you merge the branch `feat/turbo-default-off`. Gain over the baseline: a Turbo task can approve its own egress scope, private ranges included.
+2. **Optional:** add your own deny rule for `rm -r` and plain `rm` on top-level directories. The deletions stay inside the virtual machine, but they can remove task files under `/workspace`.
+3. **Required:** set no `OTEL_*` variable in the shell or in `.env`, unless the collector is yours. Traces go to that endpoint, and engagement data must not reach a party that the engagement does not allow. **Recommended:** leave `ARTEX_BROWSER_HEADED` unset.
+4. **Required** if you rely on this review: rebuild the panel, runner, worker and egress-proxy images together. **Optional:** set `ARTEX_LANDLOCK=required`. It is a second layer over the container settings.
+5. **Recommended:** check the new `go.sum` lines against the Go checksum database on a networked machine. This review did not.
+6. **Recommended:** keep GitHub Actions off on the fork, or keep its secrets empty and its workflow token read-only (section 3).
 
 Not checked for the update: the content of the 16 new Go modules, and the Landlock package itself.
 
