@@ -9,6 +9,25 @@ Each audit has its own folder, named `<date>_<commit>`: the date of the audit an
 
 Read the full audit first, then the review of the update.
 
+## Audited code and this fork
+
+The folder names use the upstream commit id of the code that the agents read. The commit ids of this fork differ, because the fork adds its own commits on top of upstream.
+
+| Audit | Audited code (upstream commit) | Fork reference |
+|---|---|---|
+| `2026-12-17_e9d4217e/` | `e9d4217e` | The fork's `main` was this upstream commit itself. |
+| `2026-12-17_9c5069c6/` | `9c5069c6` | Tag `audited/2026-12-17_9c5069c6` on the merge commit `b267809c` |
+
+Apart from the audited code, the fork's `main` adds only this directory and the notice at the top of `README.md`. To check this on a checkout of `main`, run the command below. It must print nothing:
+
+```
+git diff --stat 9c5069c6 HEAD -- . ':!security-audit' ':!README.md'
+```
+
+Then run `git diff 9c5069c6 HEAD -- README.md`. It must show only the added notice at the top.
+
+When you merge later upstream commits, review them in a new folder named with the new upstream head. Then use that commit id in the command.
+
 ## Disclaimer
 
 These audits are a best-effort review by AI agents. They read the source without running it. No human has yet checked the code or the findings. They give no guarantee that the tool is safe, now or after any update.
