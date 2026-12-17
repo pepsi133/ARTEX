@@ -1,13 +1,19 @@
 # Security audits
 
+## Latest report
+
+[2026-12-17_9c5069c6/REPORT.md](2026-12-17_9c5069c6/REPORT.md): review of the 42 upstream commits up to `9c5069c6`. It builds on the full audit in [2026-12-17_e9d4217e/REPORT.md](2026-12-17_e9d4217e/REPORT.md). Read the full audit first.
+
+## All audits
+
 Each audit has its own folder, named `<date>_<commit>`: the date of the audit and the short id of the commit that it covers. For a review of a range of commits, the id is the head of the range.
 
-| Folder | Date | Commit | Scope |
-|---|---|---|---|
-| `2026-12-17_e9d4217e/` | 2026-12-17 | `e9d4217e` | Full static audit of this fork before first use. Also holds a separate study of removed or withheld features. |
-| `2026-12-17_9c5069c6/` | 2026-12-17 | `9c5069c6` | Review of the 42 upstream commits `e9d4217e..9c5069c6`, on top of the full audit. Latest. |
+The table lists the newest audit first. The order number decides which audit is newer, also when two audits share a date.
 
-Read the full audit first, then the review of the update.
+| Order | Folder | Date | Commit | Scope |
+|---|---|---|---|---|
+| 2 (latest) | `2026-12-17_9c5069c6/` | 2026-12-17 | `9c5069c6` | Review of the 42 upstream commits `e9d4217e..9c5069c6`, on top of the full audit. |
+| 1 | `2026-12-17_e9d4217e/` | 2026-12-17 | `e9d4217e` | Full static audit of this fork before first use. Also holds a separate study of removed or withheld features. |
 
 ## Audited code and this fork
 
@@ -52,3 +58,5 @@ The tool can harm its users in ways that these audits cannot detect, for example
 Each report lists what it did not cover and the conditions for use. Read them before you run the tool, and run it only in an isolated machine.
 
 When you take later upstream commits, add a new folder for their review. Do not rewrite an old folder, except to correct an error, and say so in the commit message.
+
+The skill in [skill/fork-security-audit/](skill/fork-security-audit/SKILL.md) describes the whole audit flow for the next run. To use it in Claude Code, copy that folder to `~/.claude/skills/` and type `/fork-security-audit`. Copy it again after each update of this fork, once step 1 of the skill shows that only your own commits changed it.

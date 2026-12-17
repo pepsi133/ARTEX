@@ -1,4 +1,4 @@
-> **Security audit notice for this fork.** This fork adds a static security review of ARTEX, made by AI agents on a best-effort basis. Start at [security-audit/README.md](security-audit/README.md).
+> **Security audit notice for this fork.** This fork adds a static security review of ARTEX, made by AI agents on a best-effort basis. Start at [security-audit/README.md](security-audit/README.md), which links the latest report at its top.
 >
 > The review found no malware in the code that it read and searched. It is not a guarantee of safety. Treat this whole repository, and every image and dependency that it pulls, as potentially malicious. This fork is an attempt to give the industry a version of ARTEX with a documented review. It is not a certified or safe version.
 >
