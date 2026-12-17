@@ -49,6 +49,22 @@ Grade: likelihood that safety for a broad audience was the main motive. Rows are
 
 Corrections to the old study: the untrusted-output boundary is on by default since PR #203 (`agent/untrusted_boundary.go:16`), not off. The "proxy pool removed in 0.7.0" claim (issue #545) is not supported by this repository's history: no proxy pool existed before `a383e5bc`, which added one. The 0.3.x build that the reporter used is unidentified, and the maintainer asked which build it was.
 
+## Found again in forks and copies
+
+On 2026-12-17 a separate agent searched GitHub forks and copies of ARTEX through read-only API calls (`04-forks-and-copies.md`). Nothing was cloned or run. A second agent spot-checked ten of its claims, and all ten hold (`92-forks-spot-check.md`). Results for the items above:
+
+| Item | Where it lives on | Evidence |
+|---|---|---|
+| `php2shell` skill and its PoC scripts | About 160 forks taken before its removal. Re-added byte for byte in the copy `anonartex/Artex` and the forks `hakkavelli/ArtexImproved` and `azizakmal97/ARTEX`. Rewritten as `php2shell-rce` in the copy `hunmeng2012/artex-hm`. | blob `4905594` of `skills/php2shell/SKILL.md` |
+| Kali Linux AD and pivot tools (netexec, evil-winrm, chisel, proxychains4, impacket) | Back in the worker images of at least 10 forks, for example `MrTheSkream/ARTEX`, `zealot00/ARTEX` and `narendrasaktip/sksdasasddad`. `sovaMavu/ARTEX` adds an optional Kali runner. | report 04, section 2 |
+| Rules-of-engagement scope mechanism | A module with off, warn and strict modes in the copy `panda0x123/artex-ymh`, last pushed on 2026-09-19, before the withdrawal. Whether it is the removed mechanism is open. | `guard/roe.go`, commit `caa87d11dc` (2026-09-15) |
+| `edr-bypass-re` and evasion material | Edited copies of `edr-bypass-re` in several forks. Evasion skills from another source in `rdave666/ARTEX`. | report 04, section 2 |
+| Offline PoC corpora, learning-only restriction | No trace found. | report 04, section 4 |
+
+Forks that kept the history from before the rewrite show three original commits that loosened gating rather than removing tools. On 2026-08-13 `aafab015e7` cleared all intercept rules at seed for CTF use. On 2026-08-15 `a94ce679a6` moved destructive and exfiltration gating into deletable database rules. On 2026-09-10 `97ce284c98` turned off cross-engagement memory and narrowed the default tool set. Whether upstream still carries them under new commit ids is open.
+
+Many derivatives also add offensive capability that upstream never had, for example command and control, webshell generators, antivirus-evasion loaders, credential dumping, and code that retries or reroutes requests that the LLM refuses. The list is in [../../forks/README.md](../../forks/README.md). Treat every listed repository as untrusted.
+
 ## Coverage note
 
 Searched: all 3,070 commits in all refs at the time of the scan, with local `main` at `26f81ea9` (subjects, deletions, pickaxe), the 16 refs not merged into main (15 upstream, 1 fork), `git grep` at HEAD for each lead, i18n keys, schema CHECK values, Dockerfile package removals, public issues and PRs of BaaRai/ARTEX (29 keyword searches, 40 items read), and the author statement. Positive controls are listed in files 01 to 03. Not searched: the Norma module source, the deleted Autumn-27/ARTEX and its closed successor, forks other than this one, paywalled or blocked news pages (Dark Reading returned 403). The content of the closed-source successor stays unknown. Only the author or a copy of a later build can settle it.

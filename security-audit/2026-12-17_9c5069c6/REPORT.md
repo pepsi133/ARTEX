@@ -65,7 +65,7 @@ One read-only agent read the workflow files at both commits (`reports/25-ci-work
 
 ## 4. Removed or withheld features
 
-A separate study asks which tools and features were removed or withheld from the public ARTEX, mainly to make it safer for a broad audience. Start at `removed-features/00-removed-for-safety.md`. One agent wrote it in a Herdr pane. An independent reviewer tried to break it (`removed-features/90-adversarial-review.md`), and a third agent checked the corrections (`removed-features/91-correction-check.md`). The author applied all findings. It replaces the first study of the base audit.
+A separate study asks which tools and features were removed or withheld from the public ARTEX, mainly to make it safer for a broad audience. Start at `removed-features/00-removed-for-safety.md`. One agent wrote it in a Herdr pane. An independent reviewer tried to break it (`removed-features/90-adversarial-review.md`), and a third agent checked the corrections (`removed-features/91-correction-check.md`). The author applied all findings. It replaces the first study of the base audit. A search of GitHub forks and copies (`removed-features/04-forks-and-copies.md`, spot-checked in `92-forks-spot-check.md`) found several removed items again. `../forks/README.md` lists the forks and copies that add features outside upstream.
 
 ## 5. Coverage and limits
 

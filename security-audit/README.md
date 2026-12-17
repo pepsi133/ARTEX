@@ -15,6 +15,19 @@ The table lists the newest audit first. The order number decides which audit is 
 | 2 (latest) | `2026-12-17_9c5069c6/` | 2026-12-17 | `9c5069c6` | Review of the 42 upstream commits `e9d4217e..9c5069c6`, on top of the full audit. Also holds the study of features removed or withheld, mainly for safety ([`2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md`](2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md)). |
 | 1 | `2026-12-17_e9d4217e/` | 2026-12-17 | `e9d4217e` | Full static audit of this fork before first use. |
 
+## Removed features and forks
+
+The study of features removed or withheld from the public ARTEX, mainly for safety, is in `2026-12-17_9c5069c6/removed-features/`:
+
+- [00-removed-for-safety.md](2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md): the ranked summary. Start here.
+- [01-history-and-branches.md](2026-12-17_9c5069c6/removed-features/01-history-and-branches.md): evidence from git history and branches.
+- [02-dangling-references.md](2026-12-17_9c5069c6/removed-features/02-dangling-references.md): evidence from references left in the code.
+- [03-docs-and-public-sources.md](2026-12-17_9c5069c6/removed-features/03-docs-and-public-sources.md): evidence from documentation and public sources.
+- [04-forks-and-copies.md](2026-12-17_9c5069c6/removed-features/04-forks-and-copies.md): removed items found again in GitHub forks and copies.
+- [90-adversarial-review.md](2026-12-17_9c5069c6/removed-features/90-adversarial-review.md), [91-correction-check.md](2026-12-17_9c5069c6/removed-features/91-correction-check.md), [92-forks-spot-check.md](2026-12-17_9c5069c6/removed-features/92-forks-spot-check.md): the reviews.
+
+[forks/README.md](forks/README.md) lists forks and copies that add tools or features outside upstream, in a readable form. Treat every repository in it as untrusted.
+
 ## Audited code and this fork
 
 The folder names use the upstream commit id of the code that the agents read. The commit ids of this fork differ, because the fork adds its own commits on top of upstream.
