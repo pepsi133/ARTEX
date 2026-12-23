@@ -1,5 +1,7 @@
 > **Security audit notice for this fork.** This fork adds a static security review of ARTEX, made by AI agents on a best-effort basis. Start at [security-audit/README.md](security-audit/README.md), which links the latest report at its top.
 >
+> **Branches.** `main` is the audited branch. It holds the upstream code plus the audit documents, and nothing else. No branch of this fork adds tools from other forks. The branch table is in [security-audit/README.md](security-audit/README.md#branches-of-this-fork).
+>
 > The review found no malware in the code that it read and searched. It is not a guarantee of safety. Treat this whole repository, and every image and dependency that it pulls, as potentially malicious. This fork is an attempt to give the industry a version of ARTEX with a documented review. It is not a certified or safe version.
 >
 > The tool can turn against its users in ways that these audits cannot detect: code that the agents did not read, third-party code and prebuilt images, downloads at build time, the behavior of the LLM under prompt injection, and later updates. Read the conditions for use in each report before you run the tool, and run it only in an isolated machine.

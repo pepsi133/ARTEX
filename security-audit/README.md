@@ -2,7 +2,7 @@
 
 ## Latest report
 
-[2026-12-17_9c5069c6/REPORT.md](2026-12-17_9c5069c6/REPORT.md): review of the 42 upstream commits up to `9c5069c6`. It builds on the full audit in [2026-12-17_e9d4217e/REPORT.md](2026-12-17_e9d4217e/REPORT.md). Read the full audit first.
+[2026-12-22_f72dd7bb/REPORT.md](2026-12-22_f72dd7bb/REPORT.md): review of the 195 upstream commits `9c5069c6..f72dd7bb`. It builds on the review of the 42 commits before them in [2026-12-17_9c5069c6/REPORT.md](2026-12-17_9c5069c6/REPORT.md) and on the full audit in [2026-12-17_e9d4217e/REPORT.md](2026-12-17_e9d4217e/REPORT.md). Read the full audit first.
 
 ## All audits
 
@@ -12,7 +12,8 @@ The table lists the newest audit first. The order number decides which audit is 
 
 | Order | Folder | Date | Commit | Scope |
 |---|---|---|---|---|
-| 2 (latest) | `2026-12-17_9c5069c6/` | 2026-12-17 | `9c5069c6` | Review of the 42 upstream commits `e9d4217e..9c5069c6`, on top of the full audit. Also holds the study of features removed or withheld, mainly for safety ([`2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md`](2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md)). |
+| 3 (latest) | `2026-12-22_f72dd7bb/` | 2026-12-22 | `f72dd7bb` | Review of the 195 upstream commits `9c5069c6..f72dd7bb`, on top of the two audits below. |
+| 2 | `2026-12-17_9c5069c6/` | 2026-12-17 | `9c5069c6` | Review of the 42 upstream commits `e9d4217e..9c5069c6`, on top of the full audit. Also holds the study of features removed or withheld, mainly for safety ([`2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md`](2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md)). |
 | 1 | `2026-12-17_e9d4217e/` | 2026-12-17 | `e9d4217e` | Full static audit of this fork before first use. |
 
 ## Removed features and forks
@@ -28,6 +29,19 @@ The study of features removed or withheld from the public ARTEX, mainly for safe
 
 [forks/README.md](forks/README.md) lists forks and copies that add tools or features outside upstream, in a readable form. Treat every repository in it as untrusted.
 
+## Branches of this fork
+
+State on 2026-12-23. This section is for people and for AI agents that work on a clone.
+
+| Branch | Content | Review state |
+|---|---|---|
+| `main` | The upstream code at the newest reviewed upstream commit, plus this directory and the notice at the top of `README.md`. No product file differs from upstream. No tool from another fork is added. | This is the audited branch. The audits in this directory cover it, within their stated limits. |
+| `feat/turbo-default-off` | One product change on top of upstream `9c5069c6`: Turbo off by default for new tasks and chats. It is behind `main` and was not compiled or tested. | Not part of an audit. One agent reviewed its diff. Rebase and review it again before use. |
+| `security-audit/2026-12-17` | An old work branch of the first audit. `main` contains all of it. | Superseded. Use `main`. |
+| `audit/<date>_<commit>` | A work branch of one audit, if present. It changes only this directory. | Merged into `main` when the audit is done. |
+
+No branch of this fork carries tools, skills or features from other forks. [forks/README.md](forks/README.md) only lists such forks, as untrusted references. If such a branch is added later, it will be named `tools/<name>`, it will be listed here, and it will not be covered by an audit unless a row of this table says so. Treat every branch that this table does not list as unreviewed.
+
 ## Audited code and this fork
 
 The folder names use the upstream commit id of the code that the agents read. The commit ids of this fork differ, because the fork adds its own commits on top of upstream.
@@ -36,19 +50,20 @@ The folder names use the upstream commit id of the code that the agents read. Th
 |---|---|---|
 | `2026-12-17_e9d4217e/` | `e9d4217e` | The fork's `main` was this upstream commit itself. |
 | `2026-12-17_9c5069c6/` | `9c5069c6` | Tag `audited/2026-12-17_9c5069c6` on the merge commit `b267809c` |
+| `2026-12-22_f72dd7bb/` | `f72dd7bb` | Merge commit `c4b03d79` on `main` |
 
 Apart from the audited code, the fork's `main` adds only this directory and the notice at the top of `README.md`. To check this on a checkout of `main`, run the command below. It must print nothing:
 
 ```
-git diff --stat 9c5069c6 HEAD -- . ':!security-audit' ':!README.md'
+git diff --stat f72dd7bb HEAD -- . ':!security-audit' ':!README.md'
 ```
 
-Then run `git diff 9c5069c6 HEAD -- README.md`. It must show only the added notice at the top.
+Then run `git diff f72dd7bb HEAD -- README.md`. It must show only the added notice at the top.
 
 The script `verify-fork.sh` in this directory does both checks in one step. It also checks that the fork contains the audited commit, and that the commit is in `upstream/main` if you have that remote. It uses only git and standard shell tools, and it runs no repository code. Run it from the repository root:
 
 ```
-sh security-audit/verify-fork.sh 9c5069c6
+sh security-audit/verify-fork.sh f72dd7bb
 ```
 
 It ends with `RESULT: PASS` or `RESULT: FAIL`.
