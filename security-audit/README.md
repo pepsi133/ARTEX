@@ -40,6 +40,12 @@ State on 2026-12-23. This section is for people and for AI agents that work on a
 | `security-audit/2026-12-17` | An old work branch of the first audit. `main` contains all of it. | Superseded. Use `main`. |
 | `audit/<date>_<commit>` | A work branch of one audit, if present. It changes only this directory. | Merged into `main` when the audit is done. |
 
+Limits of `feat/turbo-default-off`:
+
+- The change applies to new tasks and chats only. A task or chat that exists before the upgrade keeps its stored value. Every chat that was created under the upstream default keeps Turbo on. Switch Turbo off by hand on those chats.
+- The column `conversations.turbo` keeps `DEFAULT true` in the schema. The application sets the value on every insert, so the column default applies only to a row that is inserted with raw SQL. A migration that changes the column default is a possible later step.
+- An API client that omits the `turbo` field now creates a task that waits for a human approval.
+
 No branch of this fork carries tools, skills or features from other forks. [forks/README.md](forks/README.md) only lists such forks, as untrusted references. If such a branch is added later, it will be named `tools/<name>`, it will be listed here, and it will not be covered by an audit unless a row of this table says so. Treat every branch that this table does not list as unreviewed.
 
 ## Audited code and this fork
