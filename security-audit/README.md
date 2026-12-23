@@ -36,7 +36,7 @@ State on 2026-12-23. This section is for people and for AI agents that work on a
 | Branch | Content | Review state |
 |---|---|---|
 | `main` | The upstream code at the newest reviewed upstream commit, plus this directory and the notice at the top of `README.md`. No product file differs from upstream. No tool from another fork is added. | This is the audited branch. The audits in this directory cover it, within their stated limits. |
-| `feat/turbo-default-off` | One product change on top of upstream `9c5069c6`: Turbo off by default for new tasks and chats. It is behind `main` and was not compiled or tested. | Not part of an audit. One agent reviewed its diff. Rebase and review it again before use. |
+| `feat/turbo-default-off` | One product change (`7da2ff84`) on top of `main` at `a0f87cf5`, which holds upstream `f72dd7bb`: Turbo off by default for new tasks and chats. It was not compiled or tested. | Not part of an audit. The agent that rebased it on 2026-12-23 also reviewed its diff. No second agent and no human checked it. Build it and run the tests in an isolated environment before use. |
 | `security-audit/2026-12-17` | An old work branch of the first audit. `main` contains all of it. | Superseded. Use `main`. |
 | `audit/<date>_<commit>` | A work branch of one audit, if present. It changes only this directory. | Merged into `main` when the audit is done. |
 
