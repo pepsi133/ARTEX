@@ -143,9 +143,10 @@ func createFindingRetestTx(ctx context.Context, tx *sql.Tx, findingID int64, not
 		title = string(runes[:100])
 	}
 	// The retest conversation takes the target-gate opt-in of the finding's task.
+	// Turbo is set off explicitly: the column default (migration 0040) is on.
 	// Pins are never copied: a pin belongs to the scope it was approved in.
-	c, err := scanConv(tx.QueryRowContext(ctx, `INSERT INTO conversations(agent_key,title,target_gate) VALUES ($1,$2,
-	COALESCE((SELECT t.target_gate FROM findings f JOIN tasks t ON t.id=f.task_id WHERE f.id=$3), false)) RETURNING `+convCols,
+	c, err := scanConv(tx.QueryRowContext(ctx, `INSERT INTO conversations(agent_key,title,target_gate,turbo) VALUES ($1,$2,
+	COALESCE((SELECT t.target_gate FROM findings f JOIN tasks t ON t.id=f.task_id WHERE f.id=$3), false), false) RETURNING `+convCols,
 		FindingRetestAgentKey, fmt.Sprintf("Retest #%d · %s", findingID, title), findingID))
 	if err != nil {
 		return nil, nil, false, err
