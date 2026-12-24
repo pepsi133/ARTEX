@@ -499,6 +499,14 @@ class BenchV2R2AndR5Tests(unittest.TestCase):
             self.assertIn("precision_wilson95", data["result"])
             self.assertIn(h1, md)
             self.assertIn("Wilson 95%", md)
+            self.assertIs(data["turbo"], False)
+            self.assertNotIn("Turbo", md)
+
+            turbo_args = types.SimpleNamespace(**vars(args), turbo=True)
+            run_bench.write_report(out_dir, "juice-shop", turbo_args, {"id": 99}, "done", findings, verdicts, res)
+            data = json.loads((out_dir / "results.json").read_text())
+            self.assertIs(data["turbo"], True)
+            self.assertIn("- Turbo: on", (out_dir / "report.md").read_text())
 
 
 class TargetAndScopeTests(unittest.TestCase):
@@ -542,6 +550,50 @@ class TargetAndScopeTests(unittest.TestCase):
         with mock.patch("builtins.print"):
             with self.assertRaisesRegex(SystemExit, "company scope rejected"):
                 run_bench.create_task(api, args, "http://127.0.0.1:13100", {})
+
+    def test_create_task_sends_turbo_off_unless_set(self):
+        cases = (
+            types.SimpleNamespace(run_id="r1", corpus="juice-shop", task_timeout=60, llm_profiles=""),
+            types.SimpleNamespace(run_id="r1", corpus="juice-shop", task_timeout=60, llm_profiles="", turbo=False),
+        )
+        with mock.patch("builtins.print"):
+            for args in cases:
+                with self.subTest(args=args):
+                    api = self._api()
+                    run_bench.create_task(api, args, "http://127.0.0.1:13100", {"task_goal_template": "Test {url}."})
+                    task_call = api.post.call_args_list[1]
+                    self.assertEqual(task_call.args[0], "/api/tasks")
+                    self.assertIs(task_call.args[1]["turbo"], False)
+
+    def test_create_task_sends_turbo_on_when_set(self):
+        args = types.SimpleNamespace(run_id="r1", corpus="juice-shop", task_timeout=60, llm_profiles="", turbo=True)
+        api = self._api()
+        with mock.patch("builtins.print"):
+            run_bench.create_task(api, args, "http://127.0.0.1:13100", {"task_goal_template": "Test {url}."})
+        task_call = api.post.call_args_list[1]
+        self.assertEqual(task_call.args[0], "/api/tasks")
+        self.assertIs(task_call.args[1]["turbo"], True)
+
+    def test_turbo_flag_reaches_create_task_and_prints_start_line(self):
+        # main() stops at create_task, so no task, judge, Docker or network call runs.
+        base_argv = ["run_bench.py", "--subject-model", "subject", "--corpus-url", "http://fixture.test"]
+        env = {"ARTEX_TOKEN": "fixture", "JUDGE_BASE_URL": "http://judge.test",
+               "JUDGE_MODEL": run_bench.PINNED_JUDGE_MODEL, "JUDGE_API_KEY": "fixture"}
+        for extra, expected in (([], False), (["--turbo"], True)):
+            with self.subTest(extra=extra):
+                with mock.patch.object(run_bench.sys, "argv", base_argv + extra), \
+                        mock.patch.dict(run_bench.os.environ, env, clear=True), \
+                        mock.patch.object(run_bench.pathlib.Path, "read_text", return_value=json.dumps({"findings": []})), \
+                        mock.patch.object(run_bench, "deploy_corpus", return_value={"url": "http://fixture.test"}), \
+                        mock.patch.object(run_bench, "create_task", side_effect=RuntimeError("stop after create_task")) as create_task, \
+                        mock.patch.object(run_bench.subprocess, "run") as run_cmd, \
+                        mock.patch("builtins.print") as printed:
+                    with self.assertRaisesRegex(RuntimeError, "stop after create_task"):
+                        run_bench.main()
+                run_cmd.assert_not_called()
+                self.assertIs(create_task.call_args.args[1].turbo, expected)
+                turbo_lines = [c for c in printed.call_args_list if c.args and "Turbo is ON" in str(c.args[0])]
+                self.assertEqual(len(turbo_lines), 1 if expected else 0)
 
     def test_deploy_corpus_binds_loopback_and_explicit_bridge_ips_only(self):
         cases = (

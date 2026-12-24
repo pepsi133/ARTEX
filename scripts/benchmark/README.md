@@ -49,8 +49,9 @@ Standing rules, enforced by the runner:
    models; treat per-gate rates as observations and replicate before quoting
    differences.
 7. **Results are stamped** with the method version, ground-truth version,
-   subject model, judge model, and terminal task status. A result measured
-   under an earlier version is not wrong; it is a result at that version.
+   subject model, judge model, the Turbo setting, and terminal task status.
+   A result measured under an earlier version is not wrong; it is a result
+   at that version.
 
 ## Usage
 
@@ -75,7 +76,21 @@ Environment contract:
 | `--target-host` | host the task should target, as reachable from ARTEX (use `172.17.0.1` when ARTEX runs in a container and the corpus runs on the host) |
 | `--image` / `--port` / `--corpus-url` | corpus container image, local port, or an existing deployment |
 | `--task-timeout` | task `timeout_seconds` (default 5400) |
+| `--turbo` | create the task with Turbo on: ARTEX accepts most of its approval requests (target approvals and interception approvals) without a human. Default off. Stamped into the result |
 | `--keep` | keep the corpus container after the run |
+
+Without `--turbo` the task is created with `"turbo": false`, so an approval
+request waits for an operator in the ARTEX Web UI, or until its timeout if it
+has one. An unattended run can then end at the task timeout. A tool call that
+waits for a target approval fails after its wait limit when nobody approves,
+which can lower the score. With `--turbo` the script prints one line at start
+that says Turbo is on. Some requests still wait for an operator with Turbo on
+(see "Turbo mode" in the main README). `--turbo` has no effect with
+`--deploy-only`, because that mode creates no task.
+
+A run with Turbo and a run without it are not comparable. `results.json`
+records the requested setting in `turbo`. A `results.json` without this key
+comes from an older runner, where the server default decided the setting.
 
 The created task's goal bakes the standing quality gates (executed PoC, measured
 impact with denominator, proof basis, zero-findings-is-valid), so the benchmark

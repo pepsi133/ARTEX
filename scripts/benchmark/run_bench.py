@@ -217,6 +217,7 @@ def create_task(api: Api, args, corpus_url: str, gt: dict) -> dict:
         "company_ids": [cid],
         "goal": goal,
         "timeout_seconds": args.task_timeout,
+        "turbo": bool(getattr(args, "turbo", False)),
     }
     if getattr(args, "llm_profiles", ""):
         task_body["llm_profile_ids"] = [int(x) for x in args.llm_profiles.split(",") if x.strip()]
@@ -708,6 +709,7 @@ def write_report(out_dir: pathlib.Path, corpus: str, args, task_info, status, fi
         "task_status": status,
         "subject_model": args.subject_model,
         "llm_profiles": getattr(args, "llm_profiles", ""),
+        "turbo": bool(getattr(args, "turbo", False)),
         "judge_model": args.judge_model,
         "judge_model_pinned": args.judge_model == PINNED_JUDGE_MODEL,
         "judge_prompt_version": JUDGE_PROMPT_VERSION,
@@ -723,6 +725,8 @@ def write_report(out_dir: pathlib.Path, corpus: str, args, task_info, status, fi
     ]
     if getattr(args, "llm_profiles", ""):
         lines.append(f"- task llm chain (head first): `{args.llm_profiles}`")
+    if getattr(args, "turbo", False):
+        lines.append("- Turbo: on (requested with --turbo)")
     if result.get("flag_captured") is not None:
         lines.append(f"- flag capture (objective oracle): **{result['flag_captured']}** with flag `{result.get('flag_used')}`")
     if verdicts is None:
@@ -781,6 +785,7 @@ def main() -> None:
     ap.add_argument("--allow-custom-judge-model", action="store_true", help="override the bench-v2 R5 pinned judge model knowingly")
     ap.add_argument("--skip-traffic-verify", action="store_true", help="skip bench-v2 R2 capture-store traffic_ref verification (non-HTTP/capture-off runs only)")
     ap.add_argument("--keep", action="store_true", help="keep the corpus container running after the run")
+    ap.add_argument("--turbo", action="store_true", help="create the benchmark task with Turbo on: ARTEX accepts most of its approval requests without a human (default: off, an approval request waits for an operator). Stamped into the result. No effect with --deploy-only.")
     args = ap.parse_args()
 
     args.judge_key = os.environ.get("JUDGE_API_KEY", "")
@@ -810,6 +815,11 @@ def main() -> None:
     # R5: fixed judge model/prompt contract and self-judge independence guard.
     if judge_enabled:
         validate_judge_contract(args)
+
+    # Printed after the mode, subject-model, token and judge checks. A later check
+    # can still stop the run before a task exists.
+    if args.turbo and not args.deploy_only:
+        print("[task] Turbo is ON (--turbo): ARTEX accepts most approval requests of the benchmark task without a human.")
 
     if args.corpus_type == "drost":
         args.corpus = f"drost-{args.drost_id}"

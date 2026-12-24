@@ -82,6 +82,9 @@ func TestMCPStdioServeFullProtocolAndTools(t *testing.T) {
 			if body["task_mode"] != "coverage" || body["coverage_profile"] != "web_api" {
 				t.Errorf("unexpected create payload: %#v", body)
 			}
+			if v, ok := body["turbo"].(bool); !ok || v {
+				t.Errorf("create payload turbo = %#v, want the JSON boolean false", body["turbo"])
+			}
 			_, _ = w.Write([]byte(`{"id":"13","status":"queued","task_mode":"coverage"}`))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/tasks/12/coverage/frontier":
 			_, _ = w.Write([]byte(`{"task_mode":"coverage","open_count":2,"total_count":5}`))
@@ -136,6 +139,10 @@ func TestMCPStdioServeFullProtocolAndTools(t *testing.T) {
 	if !strings.Contains(lines[2], `"artex_get_task_frontier"`) || strings.Contains(lines[2], `"decide_approval"`) {
 		t.Errorf("unexpected tools/list: %s", lines[2])
 	}
+	// The Turbo switch belongs to the operator of the process. It is never a tool argument.
+	if strings.Contains(strings.ToLower(lines[2]), "turbo") {
+		t.Errorf("tools/list must not mention turbo: %s", lines[2])
+	}
 	// Verify path traversal task_id was rejected with isError:true and never hit HTTP server.
 	if !strings.Contains(lines[8], `"isError":true`) || !strings.Contains(lines[8], "positive integer") {
 		t.Errorf("expected invalid task_id error, got %s", lines[8])
@@ -162,5 +169,96 @@ func TestMCPStdioServeFullProtocolAndTools(t *testing.T) {
 	}
 	if strings.Join(seenPaths, "|") != strings.Join(wantPaths, "|") {
 		t.Fatalf("seen paths = %#v, want %#v", seenPaths, wantPaths)
+	}
+}
+
+func TestParseTurboEnv(t *testing.T) {
+	for _, tc := range []struct {
+		raw     string
+		want    bool
+		wantErr bool
+	}{
+		{"", false, false},
+		{"   ", false, false},
+		{"1", true, false},
+		{"true", true, false},
+		{"TRUE", true, false},
+		{" true ", true, false},
+		{"t", true, false},
+		{"T", true, false},
+		{"True", true, false},
+		{"true\n", true, false},
+		{"0", false, false},
+		{"false", false, false},
+		{"FALSE", false, false},
+		{"f", false, false},
+		{"F", false, false},
+		{"False", false, false},
+		{"yes", false, true},
+		{"on", false, true},
+		{"enabled", false, true},
+		{"2", false, true},
+		{"tru", false, true},
+	} {
+		got, err := parseTurboEnv(tc.raw)
+		if (err != nil) != tc.wantErr {
+			t.Errorf("parseTurboEnv(%q) error = %v, wantErr %v", tc.raw, err, tc.wantErr)
+		}
+		if got != tc.want {
+			t.Errorf("parseTurboEnv(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+		if err != nil && !strings.Contains(err.Error(), turboEnv) {
+			t.Errorf("parseTurboEnv(%q) error does not name %s: %v", tc.raw, turboEnv, err)
+		}
+	}
+}
+
+// The tool arguments carry the opposite turbo value in each case, to prove that
+// only the switch of the server process decides what the client sends.
+func TestCreateTaskTurboSwitch(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		turbo bool
+		args  string
+	}{
+		{"off", false, `{"description":"target https://app.test","goal":"audit api","turbo":true}`},
+		{"on", true, `{"description":"target https://app.test","goal":"audit api","turbo":false}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var body map[string]any
+			reached := false
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodPost || r.URL.Path != "/api/tasks" {
+					t.Errorf("unexpected request: %s %s", r.Method, r.URL.RequestURI())
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				reached = true
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Errorf("bad create body: %v", err)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":"13","status":"queued"}`))
+			}))
+			defer ts.Close()
+
+			client, err := newAPIClient(ts.URL, "tok")
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv := newMCPServer(client)
+			if tc.turbo {
+				srv.turbo = true
+			}
+			if _, err := srv.callTool(context.Background(), "artex_create_task", json.RawMessage(tc.args)); err != nil {
+				t.Fatalf("callTool failed: %v", err)
+			}
+			if !reached {
+				t.Fatal("POST /api/tasks was not reached")
+			}
+			if v, ok := body["turbo"].(bool); !ok || v != tc.turbo {
+				t.Errorf("create payload turbo = %#v, want the JSON boolean %v", body["turbo"], tc.turbo)
+			}
+		})
 	}
 }

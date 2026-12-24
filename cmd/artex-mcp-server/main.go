@@ -2,6 +2,8 @@
 // Context Protocol (MCP) JSON-RPC 2.0 stdio transport so external MCP clients
 // and IDEs can inspect tasks, coverage, findings, and reports or launch tasks
 // and finding retests through ARTEX's authenticated HTTP API.
+// The environment variable ARTEX_MCP_SERVER_TURBO is the operator opt-in for
+// Turbo on the tasks that artex_create_task creates. It is off by default.
 package main
 
 import (
@@ -29,6 +31,7 @@ const (
 	maxRPCRequest    = 1 << 20 // 1 MiB
 	maxHTTPBodyBytes = 512 << 10
 	defaultTimeout   = 30 * time.Second
+	turboEnv         = "ARTEX_MCP_SERVER_TURBO"
 )
 
 type apiClient struct {
@@ -159,6 +162,8 @@ type mcpTool struct {
 type mcpServer struct {
 	client *apiClient
 	tools  []mcpTool
+	// turbo is set by main from ARTEX_MCP_SERVER_TURBO, never from a tool argument.
+	turbo bool
 }
 
 func newMCPServer(client *apiClient) *mcpServer {
@@ -296,10 +301,13 @@ func (s *mcpServer) callTool(ctx context.Context, name string, rawArgs json.RawM
 		if strings.TrimSpace(a.Description) == "" || strings.TrimSpace(a.Goal) == "" {
 			return "", errors.New("description and goal are required")
 		}
+		// The turbo value comes from the operator of this process. An explicit false
+		// also keeps Turbo off on a server where an omitted field means on.
 		payload := map[string]any{
 			"name":        strings.TrimSpace(a.Name),
 			"description": strings.TrimSpace(a.Description),
 			"goal":        strings.TrimSpace(a.Goal),
+			"turbo":       s.turbo,
 		}
 		if m := strings.TrimSpace(a.TaskMode); m != "" {
 			payload["task_mode"] = m
@@ -482,13 +490,38 @@ func (s *mcpServer) serve(ctx context.Context, in io.Reader, out io.Writer) erro
 	return scanner.Err()
 }
 
+// parseTurboEnv reads the Turbo switch from the value of ARTEX_MCP_SERVER_TURBO.
+// The switch belongs to the operator who starts the process. A bad value stops
+// the start so that a typing error does not look like a working setting.
+func parseTurboEnv(raw string) (bool, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false, nil
+	}
+	on, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("invalid %s value %q: the value must be a boolean (for example \"true\" or \"false\")", turboEnv, raw)
+	}
+	return on, nil
+}
+
 func main() {
 	client, err := newAPIClient(os.Getenv("ARTEX_URL"), os.Getenv("ARTEX_TOKEN"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, serverName+":", err)
 		os.Exit(1)
 	}
+	turbo, err := parseTurboEnv(os.Getenv(turboEnv))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, serverName+":", err)
+		os.Exit(1)
+	}
 	srv := newMCPServer(client)
+	srv.turbo = turbo
+	if srv.turbo {
+		// Stdout is the JSON-RPC channel, so the notice goes to stderr.
+		fmt.Fprintln(os.Stderr, serverName+": Turbo is ON ("+turboEnv+"): for each task that artex_create_task creates, ARTEX accepts most approval requests without a human.")
+	}
 	if err := srv.serve(context.Background(), os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, serverName+":", client.sanitizeErr(err.Error()))
 		os.Exit(1)
