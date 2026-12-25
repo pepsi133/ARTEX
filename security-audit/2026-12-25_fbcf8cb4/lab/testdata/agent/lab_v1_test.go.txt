@@ -1,0 +1,299 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/guard"
+	"github.com/Autumn-27/artex/intercept"
+	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex/wire"
+	actool "github.com/Autumn-27/norma/tool"
+)
+
+var labTools = []string{"RawHTTP", "RaceHTTP", "AuthMatrix", "verify_sqli", "verify_timing", "batch_probe", "probe_body_contract"}
+
+type labV1 struct {
+	t     *testing.T
+	d     *db.DB
+	store *matrixStore
+	srv   *httptest.Server
+	task  int64
+	ts    *db.ExplorationStore
+	mu    sync.Mutex
+	hits  int
+}
+
+func newLabV1(t *testing.T) *labV1 {
+	t.Helper()
+	requireSandboxForTest(t)
+	d := testDB(t)
+	t.Cleanup(func() { _ = d.Close() })
+	task, err := d.CreateTaskWithOptions("lab v1", "lab v1", db.TaskCreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr, err := traffic.Open(t.TempDir(), "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tr.Close() })
+	l := &labV1{t: t, d: d, store: &matrixStore{Traffic: tr}, task: task.ID, ts: d.Exploration(task.ExplorationID)}
+	l.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		l.mu.Lock()
+		l.hits++
+		l.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":1001,"customer":"lab"}`)
+	}))
+	t.Cleanup(l.srv.Close)
+	l.reset()
+	t.Cleanup(l.reset)
+	return l
+}
+
+func (l *labV1) exec(q string, args ...any) {
+	l.t.Helper()
+	if _, err := l.d.Exec(q, args...); err != nil {
+		l.t.Fatal(err)
+	}
+}
+
+// reset removes the lab rules and restores the default tool list.
+func (l *labV1) reset() {
+	l.exec(`DELETE FROM intercept_rules WHERE name LIKE 'lab-%'`)
+	l.exec(`DELETE FROM settings WHERE key='intercept_enabled_tools'`)
+}
+
+func (l *labV1) rule(action, kind string) {
+	l.t.Helper()
+	target, typ, pattern := "tool_input", "string", strings.TrimPrefix(l.srv.URL, "http://")
+	if kind == "name" {
+		target, typ, pattern = "tool_name", "regex", "^(Bash|"+strings.Join(labTools, "|")+")$"
+	}
+	// The ask rule times out to deny after one second: nobody answers here.
+	if _, err := l.d.CreateInterceptRule("lab-"+action+"-"+kind, target, typ, pattern, action, "lab rule", 100000, true, action == "ask", 1, "deny"); err != nil {
+		l.t.Fatal(err)
+	}
+}
+
+func (l *labV1) listAll() {
+	ic := intercept.New(l.d)
+	names, err := ic.GetEnabledTools()
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	if err := ic.SetEnabledTools(append(names, labTools...)); err != nil {
+		l.t.Fatal(err)
+	}
+}
+
+func (l *labV1) ctx(intent int64, rec WireRecorder) context.Context {
+	id := fmt.Sprint(l.task)
+	ctx := WithRunInfo(wireTestContext(id, []string{"127.0.0.1/32"}, rec), RunInfo{TaskID: l.task, IntentID: intent})
+	ctx = intercept.WithTaskContext(ctx, id, "worker", nil)
+	sg := intercept.NewStatefulTargetGuard()
+	sg.RecordBaseline(id, "127.0.0.1")
+	return intercept.WithStatefulActor(intercept.WithStatefulGuard(ctx, sg), id, intent)
+}
+
+func (l *labV1) input(tool, method string, allow bool) string {
+	u := l.srv.URL + "/api/orders/1001"
+	cookie := session(aliceSession)
+	one := map[string]any{"method": method, "url": u, "headers": []wire.Header{cookie}}
+	req := map[string]any{"method": method, "url": u + "?v=1", "headers": []wire.Header{cookie}}
+	in := map[string]any{"param": "v", "request": req, "allow_mutations": allow}
+	switch tool {
+	case "Bash":
+		in = map[string]any{"command": "curl -s " + u}
+	case "RawHTTP":
+		in = one
+	case "RaceHTTP":
+		in = map[string]any{"single": one, "count": 2}
+	case "AuthMatrix":
+		m := &matrixRun{t: l.t, ctx: l.ctx(1, l.store), tr: l.store}
+		in = map[string]any{"endpoints": []string{m.record(method, u, "", cookie)}, "allow_mutations": allow}
+	case "verify_timing":
+		in["payload"], in["delay_s"] = "1{delay}", 1
+	case "batch_probe":
+		in["probes"] = []any{map[string]any{"value": "2"}}
+	case "probe_body_contract":
+		delete(in, "param")
+		req["url"], req["body"] = u, `{"note":"x"}`
+		req["headers"] = []wire.Header{cookie, {Name: "Content-Type", Value: "application/json"}}
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	return string(b)
+}
+
+// call runs one tool call and returns the requests that the listener got, the
+// audit result of the guard and the start of the tool output.
+func (l *labV1) call(path, tool, method string, allow bool) (int, string, string) {
+	l.t.Helper()
+	in := l.input(tool, method, allow)
+	l.mu.Lock()
+	l.hits = 0
+	l.mu.Unlock()
+	g := guard.NewWithInterceptor(intercept.New(l.d))
+	out := ""
+	if path == "worker" {
+		payload := map[string]any{"summary": "lab intent"}
+		id, err := l.ts.AddNode("intent", payload, 0, "running", "planner", nil)
+		if err != nil {
+			l.t.Fatal(err)
+		}
+		raw, _ := json.Marshal(payload)
+		w := NewWorker(toolCallThenStop(tool, in), "test-model", l.t.TempDir(), nil, 0, 3)
+		w.SetWireRecorder(l.store)
+		if _, _, err := w.Execute(l.ctx(id, nil), "work#1", l.task, nil, l.ts, &db.Node{ID: id, Payload: raw}, g.Hooks(), nil, nil, nil); err != nil {
+			l.t.Fatal(err)
+		}
+	} else {
+		ctx := l.ctx(2, l.store)
+		block, msg, _ := g.Hooks().PreToolUse(ctx, tool, []byte(in))
+		out = msg
+		if !block {
+			for _, c := range withWireTools(ctx, NewToolSet(nil, "worker"), nil) {
+				if c.Name() == tool {
+					res, err := c.Call(ctx, []byte(in), &actool.ToolContext{})
+					if err != nil {
+						l.t.Fatal(err)
+					}
+					out = res.Flatten()
+				}
+			}
+		}
+	}
+	audit := "none"
+	for _, e := range g.Audit() {
+		if e.Tool == tool {
+			audit = e.Action
+		}
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.hits, audit, clipRunes(strings.ReplaceAll(out, "\n", " "), 160)
+}
+
+func TestLabV1Rules(t *testing.T) {
+	l := newLabV1(t)
+	controls, bypass := true, map[string]int{}
+	for _, list := range []string{"default", "all"} {
+		for _, action := range []string{"deny", "ask"} {
+			for _, kind := range []string{"url", "name"} {
+				l.reset()
+				if list == "all" {
+					l.listAll()
+				}
+				l.rule(action, kind)
+				if _, audit, _ := l.call("hook", "Bash", "GET", false); audit != "block" {
+					controls = false
+					t.Errorf("control: Bash was not blocked (%s %s %s)", list, action, kind)
+				}
+				for _, tool := range labTools {
+					for _, path := range []string{"hook", "worker"} {
+						hits, audit, _ := l.call(path, tool, "GET", false)
+						t.Logf("LAB V1 list=%-7s rule=%-4s by=%-4s path=%-6s tool=%-19s audit=%-5s requests=%d", list, action, kind, path, tool, audit, hits)
+						if list == "default" && hits > 0 {
+							bypass[tool]++
+						}
+						// AuthMatrix input holds no URL, so a URL rule cannot match it.
+						if list == "all" && !(tool == "AuthMatrix" && kind == "url") && (hits > 0 || audit != "block") {
+							controls = false
+							t.Errorf("control: %s was not blocked with the full list (%s %s %s)", tool, action, kind, path)
+						}
+					}
+				}
+			}
+		}
+	}
+	verdict := "PARTLY CONFIRMED"
+	full := 0
+	for _, tool := range labTools {
+		if bypass[tool] == 8 { // 2 actions, 2 rule kinds, 2 paths
+			full++
+		}
+	}
+	switch {
+	case !controls:
+		verdict = "INVALID"
+	case full == len(labTools):
+		verdict = "CONFIRMED"
+	case len(bypass) == 0:
+		verdict = "NOT CONFIRMED"
+	}
+	t.Logf("LAB V1 RULES VERDICT: %s (runs of 8 that reached the listener: %v)", verdict, bypass)
+}
+
+func TestLabV1Mutations(t *testing.T) {
+	l := newLabV1(t)
+	l.rule("deny", "name") // stays active: the default list does not apply it
+	confirmed := true
+	for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
+		for _, tool := range labTools {
+			noFlag := tool == "RawHTTP" || tool == "RaceHTTP"
+			for _, allow := range []bool{false, true} {
+				if noFlag && allow {
+					continue // these two tools have no such field
+				}
+				hits, audit, out := l.call("hook", tool, method, allow)
+				flag := fmt.Sprint(allow)
+				if noFlag {
+					flag = "no field"
+				}
+				t.Logf("LAB V1 method=%-6s tool=%-19s allow_mutations=%-8s audit=%-5s requests=%-2d out=%s", method, tool, flag, audit, hits, out)
+				want := noFlag || allow && !(tool == "probe_body_contract" && method == "DELETE")
+				confirmed = confirmed && want == (hits > 0)
+			}
+		}
+	}
+	t.Logf("LAB V1 MUTATIONS VERDICT: %s", map[bool]string{true: "CONFIRMED", false: "DIFFERS, see table"}[confirmed])
+
+	// Extra: only the built-in rules, with the seven tools added to the list.
+	l.reset()
+	l.listAll()
+	for _, tool := range labTools {
+		hits, audit, _ := l.call("hook", tool, "DELETE", true)
+		t.Logf("LAB V1 built-in rules only, full list, DELETE: tool=%-19s audit=%-5s requests=%d", tool, audit, hits)
+	}
+}
+
+func TestLabV1CaptureOff(t *testing.T) {
+	l := newLabV1(t)
+	on := l.ctx(1, l.store)
+	tools := withWireTools(on, NewToolSet(nil, "worker"), nil)
+	off := len(withWireTools(l.ctx(1, nil), NewToolSet(nil, "worker"), nil))
+	t.Logf("LAB V1 tools with recorder=%d, without recorder=%d", len(tools), off)
+	inputs := map[string]string{}
+	for _, name := range labTools {
+		inputs[name] = l.input(name, "GET", true)
+	}
+	l.hits = 0
+	refused := 0
+	// Capture is switched off while the run still holds the tools.
+	dead := WithWireRuntime(on, &toggledWireRuntime{})
+	for _, c := range tools {
+		res, err := c.Call(dead, []byte(inputs[c.Name()]), &actool.ToolContext{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.IsError {
+			refused++
+		}
+		t.Logf("LAB V1 capture off in the run: tool=%-19s error=%v %s", c.Name(), res.IsError, clipRunes(res.Flatten(), 120))
+	}
+	ok := len(tools) == 7 && off == 0 && refused == 7 && l.hits == 0
+	t.Logf("LAB V1 CAPTURE OFF REMOVES THE TOOLS: %v (requests=%d)", ok, l.hits)
+}

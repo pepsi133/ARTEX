@@ -1,0 +1,19 @@
+package server
+
+import (
+	"testing"
+
+	"github.com/Autumn-27/artex/traffic"
+)
+
+func TestLabV1CaptureSwitch(t *testing.T) {
+	tr, err := traffic.Open(t.TempDir(), "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	for _, on := range []bool{true, false} {
+		rt := liveWireRuntime{s: &Server{m: &Manager{traffic: tr, trafficOn: on}}}
+		t.Logf("LAB V1 server capture=%v recorder present=%v", on, rt.Recorder() != nil)
+	}
+}

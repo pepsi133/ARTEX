@@ -1,0 +1,141 @@
+package sandbox
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func labServe(t *testing.T, addr string, h http.HandlerFunc) string {
+	t.Helper()
+	ln, err := net.Listen("tcp4", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: h}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	return ln.Addr().String()
+}
+
+func labFreeAddr(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().String()
+}
+
+func TestLabV2HostOverride(t *testing.T) {
+	const tenantB = "tenant-b.lab.test"
+	var mu sync.Mutex
+	aHost, bHits := "", 0
+	b := labServe(t, "127.0.0.2:0", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		bHits++
+		mu.Unlock()
+		_, _ = io.WriteString(w, "SITE-B")
+	})
+	bu, _ := url.Parse("http://" + b)
+	toB := httputil.NewSingleHostReverseProxy(bu)
+	a := labServe(t, "127.0.0.1:0", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		aHost = r.Host
+		mu.Unlock()
+		if r.Host == tenantB {
+			toB.ServeHTTP(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, "SITE-A")
+	})
+	logFile := filepath.Join(t.TempDir(), "egress.jsonl")
+	start := func(deny ...DenyRule) string {
+		logger := NewEgressLogger("labv2", logFile, io.Discard)
+		t.Cleanup(logger.Close)
+		pol, err := NewEgressPolicy("labv2", nil, []string{"127.0.0.1/32"}, logger)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pol.SetDeny(deny); err != nil {
+			t.Fatal(err)
+		}
+		addr, socks := labFreeAddr(t), labFreeAddr(t)
+		ctx, stop := context.WithCancel(context.Background())
+		t.Cleanup(stop)
+		go func() { _ = NewEgressProxy(pol).ListenAndServe(ctx, addr, socks) }()
+		for range 100 {
+			if c, err := net.Dial("tcp", addr); err == nil {
+				c.Close()
+				return addr
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatal("the proxy did not start")
+		return ""
+	}
+	type result struct {
+		code  int
+		body  string
+		aHost string
+		bHits int
+	}
+	send := func(name, proxy, target, host string) result {
+		mu.Lock()
+		aHost, bHits = "", 0
+		mu.Unlock()
+		c, err := net.Dial("tcp", proxy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
+		fmt.Fprintf(c, "GET http://%s/ HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", target, host)
+		resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(resp.Body)
+		mu.Lock()
+		defer mu.Unlock()
+		r := result{resp.StatusCode, strings.TrimSpace(string(body)), aHost, bHits}
+		t.Logf("LAB V2 %-22s status=%d A_saw_host=%q B_requests=%d body=%.60q", name, r.code, r.aHost, r.bHits, r.body)
+		return r
+	}
+
+	open := start()
+	same := send("1 matching Host", open, a, a)
+	direct := send("2 direct to B", open, b, b)
+	over := send("3 URL A, Host B", open, a, tenantB)
+	logged, _ := os.ReadFile(logFile)
+	rule := start(DenyRule{Kind: "exact_domain", Pattern: tenantB})
+	denied := send("4 as 3, domain rule", rule, a, tenantB)
+	ipRule := start(DenyRule{Kind: "exact_ip", Pattern: "127.0.0.2"})
+	send("5 IP Host, IP rule", ipRule, a, "127.0.0.2")
+
+	t.Logf("LAB V2 log names the chosen Host in case 3: %v", strings.Contains(string(logged), tenantB))
+	t.Logf("LAB V2 a domain block rule stops case 3: %v", denied.code == 403 && denied.bHits == 0)
+	verdict := "DIFFERS, see cases"
+	switch {
+	case same.code != 200 || same.body != "SITE-A" || direct.code != 403 || direct.bHits != 0:
+		verdict = "INVALID"
+	case over.code == 200 && over.aHost == tenantB && over.bHits == 1:
+		verdict = "CONFIRMED"
+	case over.aHost == a && over.bHits == 0, over.code >= 400 && over.bHits == 0:
+		verdict = "NOT CONFIRMED"
+	}
+	t.Logf("LAB V2 VERDICT: %s", verdict)
+}
