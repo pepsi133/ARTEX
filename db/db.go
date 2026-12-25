@@ -6,7 +6,9 @@
 //   - schema.sql remains the idempotent base, executed on every startup.
 //   - Any new DDL goes in a numbered migration, migrations/NNNN_slug.sql.
 //     Open applies pending migrations once, in version order, and records
-//     each in schema_migrations with the SHA-256 of its file.
+//     each in schema_migrations with the SHA-256 of its file. This fork keeps
+//     one exception in schema.sql, the default of conversations.turbo, because
+//     a numbered migration of the fork collides with the next upstream number.
 //   - A published migration is never edited: Open refuses to start when an
 //     applied migration's checksum no longer matches its file. Fix forward
 //     with a new migration instead.
@@ -752,6 +754,10 @@ ON CONFLICT (agent_id, var_name) DO UPDATE
 			return fmt.Errorf("seed interactive_shell defaults: %w", err)
 		}
 		_ = d.SetSetting("interactive_shell_default_v1", "true")
+	}
+	// Switch Turbo off ONCE for the chats and tasks of an upgraded database.
+	if err := d.resetTurboOnce(); err != nil {
+		return fmt.Errorf("reset turbo: %w", err)
 	}
 	// Seed the built-in browser (Playwright) MCP once — DISABLED by default (the
 	// user enables it when needed), no proxy by default. The traffic-capture

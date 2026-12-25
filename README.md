@@ -335,6 +335,15 @@ worker remains confined to the intent it claimed.
   approvals of persistent changes (custom tools, MCP servers, skills).
   Switching Turbo off stops further automatic decisions; the recorded ones and their pins stay
   until revoked. Each switch is recorded in the task's activity history like a gate flip.
+  Chats have the same switch, also off by default. Earlier versions could switch Turbo on by default,
+  so the first start after the upgrade switches it off once for every existing task and chat,
+  unfinished tasks included. The approval requests of a task that continues after the upgrade then
+  wait for an operator, or until their timeout if they have one. An operator can switch Turbo on
+  again. The reset is recorded in the activity history of each unfinished task that had Turbo on.
+  Later starts keep the operator's choice. Before the upgrade, stop all old ARTEX instances and back
+  up the database: an old instance that still runs can create tasks and chats with Turbo on after the reset,
+  and the reset does not run again. Other commands of the new version that open the database, such as
+  `-rotate-secrets` and `-export-egress-guard-scope`, also apply the reset if it is still pending.
 - **Budgets**: `ARTEX_TASK_BUDGET_TOKENS` / `ARTEX_TASK_BUDGET_TURNS` cap a whole task (planner and
   workers); `ARTEX_INTENT_BUDGET_TOKENS` / `ARTEX_INTENT_BUDGET_TURNS` cap one worker run. Near the
   limit the task enters a forced wrap-up; a worker is not started when the remaining budget cannot

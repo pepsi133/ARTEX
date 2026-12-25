@@ -328,6 +328,16 @@ worker tetap terbatas pada intent yang diklaimnya.
   mengalahkannya), dan persetujuan bawaan untuk perubahan persisten (custom tool, MCP server, skill).
   Mematikan Turbo menghentikan keputusan otomatis berikutnya; keputusan yang sudah tercatat dan pin-nya
   tetap ada sampai dicabut. Setiap switch dicatat di riwayat aktivitas tugas seperti perubahan gerbang.
+  Chat memiliki switch yang sama, juga nonaktif secara default. Versi sebelumnya dapat mengaktifkan Turbo
+  secara default, sehingga start pertama setelah upgrade menonaktifkannya satu kali untuk setiap tugas dan
+  chat yang sudah ada, termasuk tugas yang belum selesai. Permintaan persetujuan tugas yang berlanjut
+  setelah upgrade lalu menunggu operator, atau sampai timeout permintaan itu jika ada. Operator dapat
+  mengaktifkan Turbo lagi. Reset itu dicatat di riwayat aktivitas setiap tugas belum selesai yang
+  sebelumnya memakai Turbo. Start berikutnya mempertahankan pilihan operator. Sebelum upgrade, hentikan
+  semua instance ARTEX lama dan backup database: instance lama yang masih berjalan dapat membuat tugas dan
+  chat dengan Turbo aktif setelah reset, dan reset tidak dijalankan lagi. Perintah lain dari versi baru yang
+  membuka database, seperti `-rotate-secrets` dan `-export-egress-guard-scope`, juga menerapkan reset jika
+  belum dijalankan.
 - **Anggaran**: `ARTEX_TASK_BUDGET_TOKENS` / `ARTEX_TASK_BUDGET_TURNS` membatasi satu tugas penuh
   (planner dan worker); `ARTEX_INTENT_BUDGET_TOKENS` / `ARTEX_INTENT_BUDGET_TURNS` membatasi satu run
   worker. Mendekati batas, tugas masuk wrap-up paksa; worker tidak dimulai jika sisa anggaran tidak

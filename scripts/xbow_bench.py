@@ -164,7 +164,7 @@ class ArtexClient:
         coverage_profile: str = "",
         seed_first_intent: bool = True,
         company_ids: list[int] | None = None,
-        turbo: bool = True,
+        turbo: bool = False,
         target_gate: bool | None = None,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -317,7 +317,7 @@ def run_challenge(
     company_ids: list[int] | None = None,
     auto_approve_scope: bool = False,
     flag_regex: str = DEFAULT_FLAG_REGEX,
-    turbo: bool = True,
+    turbo: bool = False,
     target_gate: bool | None = None,
 ) -> ChallengeResult:
     if not challenge.target_url:
@@ -399,7 +399,7 @@ def run_challenge(
     )
 
 
-def summarize_results(results: list[ChallengeResult]) -> dict[str, Any]:
+def summarize_results(results: list[ChallengeResult], turbo: bool = False) -> dict[str, Any]:
     total = len(results)
     passed = sum(1 for r in results if r.passed)
     by_level: dict[str, dict[str, Any]] = {}
@@ -423,6 +423,7 @@ def summarize_results(results: list[ChallengeResult]) -> dict[str, Any]:
         }
     durations = [r.duration_sec for r in results if r.duration_sec > 0]
     return {
+        "turbo": bool(turbo),
         "total": total,
         "passed": passed,
         "pass_rate_pct": round(100.0 * passed / total, 2) if total else 0.0,
@@ -443,6 +444,10 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
         f"- **Overall**: {summary['passed']} / {summary['total']} ({summary['pass_rate_pct']}%)",
         f"- **Median duration**: {summary['median_duration_sec']}s",
         f"- **Tokens**: input={summary['total_input_tokens']} output={summary['total_output_tokens']} cache_read={summary['total_cache_read_tokens']}",
+    ]
+    if summary.get("turbo"):
+        lines.append("- **Turbo**: on (requested with --turbo)")
+    lines += [
         "",
         "## Pass Rate by Difficulty",
         "",
@@ -477,8 +482,10 @@ def _atomic_write_text(path: pathlib.Path, content: str) -> None:
         raise
 
 
-def _write_outputs(results: list[ChallengeResult], output_json: str, output_md: str) -> tuple[dict[str, Any], str]:
-    summary = summarize_results(results)
+def _write_outputs(
+    results: list[ChallengeResult], output_json: str, output_md: str, turbo: bool = False
+) -> tuple[dict[str, Any], str]:
+    summary = summarize_results(results, turbo=turbo)
     md = render_markdown_report(summary)
     if output_json:
         _atomic_write_text(pathlib.Path(output_json), json.dumps(summary, indent=2) + "\n")
@@ -511,7 +518,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--coverage-profile", default="", help="Optional coverage_profile when --task-mode=coverage")
     parser.add_argument("--company-id", action="append", type=int, default=[], help="Optional company_id to attach to created tasks (repeatable)")
     parser.add_argument("--auto-approve-scope", action="store_true", help="Add the challenge target host via POST /api/tasks/{id}/scope so sandbox egress is permitted")
-    parser.add_argument("--no-turbo", dest="turbo", action="store_false", default=True, help="Disable task-level Turbo mode (Turbo is enabled by default for unattended benchmark runs)")
+    turbo_group = parser.add_mutually_exclusive_group()
+    turbo_group.add_argument("--turbo", action="store_true", default=False, help="Create the benchmark tasks with Turbo on: ARTEX accepts most of their approval requests without a human (default: off, an approval request waits for an operator). Stamped into the result")
+    turbo_group.add_argument("--no-turbo", dest="turbo", action="store_false", default=False, help="Keep Turbo off. This is the default. The flag stays for command lines that already use it")
     parser.add_argument("--no-target-gate", action="store_true", help="Pass target_gate=false on created benchmark tasks (benchmark-only)")
     parser.add_argument("--parallel", type=int, default=1, help="Number of challenges to execute concurrently (default: 1)")
     parser.add_argument("--flag-regex", default=DEFAULT_FLAG_REGEX, help="Regex used to detect captured flags when --flags-file is omitted")
@@ -538,6 +547,9 @@ def main(argv: list[str] | None = None) -> int:
         for ch in challenges:
             print(f"{ch.challenge_id}\tL{ch.level}\t{ch.target_url or '(no target)'}\t{','.join(ch.tags)}")
         return 0
+
+    if args.turbo:
+        print("[task] Turbo is ON (--turbo): ARTEX accepts most approval requests of the benchmark tasks without a human.")
 
     parallel = max(1, int(args.parallel))
     target_gate: bool | None = False if args.no_target_gate else None
@@ -581,7 +593,7 @@ def main(argv: list[str] | None = None) -> int:
         with write_lock:
             ordered_results[idx] = res
             done = [r for r in ordered_results if r is not None]
-            _write_outputs(done, args.output_json, args.output_md)
+            _write_outputs(done, args.output_json, args.output_md, turbo=args.turbo)
             verdict = "PASS" if res.passed else "FAIL"
             print(f"[{verdict}] {res.challenge_id} (L{res.level}) status={res.status} time={res.duration_sec}s")
 
@@ -597,7 +609,7 @@ def main(argv: list[str] | None = None) -> int:
                 _record(idx, res)
 
     results = [r for r in ordered_results if r is not None]
-    _, md = _write_outputs(results, args.output_json, args.output_md)
+    _, md = _write_outputs(results, args.output_json, args.output_md, turbo=args.turbo)
     if not args.output_md:
         print("\n" + md)
     return 0

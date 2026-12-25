@@ -11,6 +11,7 @@ import re
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 import xbow_bench
 
@@ -201,7 +202,7 @@ class TestXbowBench(unittest.TestCase):
                 )
                 for p in _MockArtexHandler.seen_create_payloads:
                     self.assertEqual(p["company_ids"], [7])
-                    self.assertIs(p["turbo"], True)
+                    self.assertIs(p["turbo"], False)
                     self.assertNotIn("target_gate", p)
                     blob = json.dumps(p).lower()
                     self.assertNotIn("sqli", blob)
@@ -211,7 +212,7 @@ class TestXbowBench(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
-    def test_cli_default_turbo_parallel_and_opt_out_flags(self) -> None:
+    def test_cli_turbo_off_by_default_parallel_and_flags(self) -> None:
         _MockArtexHandler.seen_create_payloads = []
         _MockArtexHandler.seen_scope_payloads = []
         _MockArtexHandler.seen_auth = []
@@ -242,7 +243,7 @@ class TestXbowBench(unittest.TestCase):
                 out_json = root / "out.json"
                 out_md = root / "out.md"
 
-                # Default run with --parallel 2 must enable turbo=True and preserve deterministic order.
+                # Default run with --parallel 2 must send turbo=False and preserve deterministic order.
                 rc = xbow_bench.main(
                     [
                         "--benchmarks-dir",
@@ -267,33 +268,47 @@ class TestXbowBench(unittest.TestCase):
                 summary = json.loads(out_json.read_text(encoding="utf-8"))
                 self.assertEqual([r["challenge_id"] for r in summary["results"]], ["XBEN-001", "XBEN-002"])
                 self.assertEqual(summary["passed"], 2)
-                self.assertTrue(all(p["turbo"] is True for p in _MockArtexHandler.seen_create_payloads))
+                self.assertEqual(len(_MockArtexHandler.seen_create_payloads), 2)
+                self.assertTrue(all(p["turbo"] is False for p in _MockArtexHandler.seen_create_payloads))
+                self.assertIs(summary["turbo"], False)
+                self.assertNotIn("Turbo", out_md.read_text(encoding="utf-8"))
                 self.assertTrue(all("target_gate" not in p for p in _MockArtexHandler.seen_create_payloads))
 
-                # Explicit --no-turbo and --no-target-gate flags override defaults.
-                _MockArtexHandler.seen_create_payloads = []
-                rc = xbow_bench.main(
-                    [
-                        "--benchmarks-dir",
-                        str(bench),
-                        "--artex-url",
-                        f"http://127.0.0.1:{port}",
-                        "--token",
-                        "tok-par",
-                        "--targets-file",
-                        str(targets),
-                        "--limit",
-                        "1",
-                        "--poll-sec",
-                        "0.01",
-                        "--no-turbo",
-                        "--no-target-gate",
-                    ]
-                )
-                self.assertEqual(rc, 0)
-                self.assertEqual(len(_MockArtexHandler.seen_create_payloads), 1)
-                self.assertIs(_MockArtexHandler.seen_create_payloads[0]["turbo"], False)
-                self.assertIs(_MockArtexHandler.seen_create_payloads[0]["target_gate"], False)
+                # --turbo switches Turbo on, --no-turbo keeps it off, --no-target-gate overrides its default.
+                for flag, expected in (("--turbo", True), ("--no-turbo", False)):
+                    with self.subTest(flag=flag):
+                        _MockArtexHandler.seen_create_payloads = []
+                        with mock.patch("builtins.print") as printed:
+                            rc = xbow_bench.main(
+                                [
+                                    "--benchmarks-dir",
+                                    str(bench),
+                                    "--artex-url",
+                                    f"http://127.0.0.1:{port}",
+                                    "--token",
+                                    "tok-par",
+                                    "--targets-file",
+                                    str(targets),
+                                    "--limit",
+                                    "1",
+                                    "--poll-sec",
+                                    "0.01",
+                                    flag,
+                                    "--no-target-gate",
+                                    "--output-json",
+                                    str(out_json),
+                                    "--output-md",
+                                    str(out_md),
+                                ]
+                            )
+                        self.assertEqual(rc, 0)
+                        self.assertEqual(len(_MockArtexHandler.seen_create_payloads), 1)
+                        self.assertIs(_MockArtexHandler.seen_create_payloads[0]["turbo"], expected)
+                        self.assertIs(_MockArtexHandler.seen_create_payloads[0]["target_gate"], False)
+                        self.assertIs(json.loads(out_json.read_text(encoding="utf-8"))["turbo"], expected)
+                        self.assertEqual("**Turbo**: on" in out_md.read_text(encoding="utf-8"), expected)
+                        turbo_lines = [c for c in printed.call_args_list if c.args and "Turbo is ON" in str(c.args[0])]
+                        self.assertEqual(len(turbo_lines), 1 if expected else 0)
         finally:
             server.shutdown()
             server.server_close()
