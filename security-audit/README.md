@@ -2,7 +2,7 @@
 
 ## Latest report
 
-[2026-12-22_f72dd7bb/REPORT.md](2026-12-22_f72dd7bb/REPORT.md): review of the 195 upstream commits `9c5069c6..f72dd7bb`. It builds on the review of the 42 commits before them in [2026-12-17_9c5069c6/REPORT.md](2026-12-17_9c5069c6/REPORT.md) and on the full audit in [2026-12-17_e9d4217e/REPORT.md](2026-12-17_e9d4217e/REPORT.md). Read the full audit first.
+[2026-12-25_fbcf8cb4/REPORT.md](2026-12-25_fbcf8cb4/REPORT.md): review of the 188 upstream commits `f72dd7bb..fbcf8cb4`. It builds on the review of the 195 commits before them in [2026-12-22_f72dd7bb/REPORT.md](2026-12-22_f72dd7bb/REPORT.md), on the review of the 42 commits before those in [2026-12-17_9c5069c6/REPORT.md](2026-12-17_9c5069c6/REPORT.md) and on the full audit in [2026-12-17_e9d4217e/REPORT.md](2026-12-17_e9d4217e/REPORT.md). Read the full audit first.
 
 ## All audits
 
@@ -12,7 +12,8 @@ The table lists the newest audit first. The order number decides which audit is 
 
 | Order | Folder | Date | Commit | Scope |
 |---|---|---|---|---|
-| 3 (latest) | `2026-12-22_f72dd7bb/` | 2026-12-22 | `f72dd7bb` | Review of the 195 upstream commits `9c5069c6..f72dd7bb`, on top of the two audits below. |
+| 4 (latest) | `2026-12-25_fbcf8cb4/` | 2026-12-25 | `fbcf8cb4` | Review of the 188 upstream commits `f72dd7bb..fbcf8cb4`, on top of the three audits below. |
+| 3 | `2026-12-22_f72dd7bb/` | 2026-12-22 | `f72dd7bb` | Review of the 195 upstream commits `9c5069c6..f72dd7bb`, on top of the two audits below. |
 | 2 | `2026-12-17_9c5069c6/` | 2026-12-17 | `9c5069c6` | Review of the 42 upstream commits `e9d4217e..9c5069c6`, on top of the full audit. Also holds the study of features removed or withheld, mainly for safety ([`2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md`](2026-12-17_9c5069c6/removed-features/00-removed-for-safety.md)). |
 | 1 | `2026-12-17_e9d4217e/` | 2026-12-17 | `e9d4217e` | Full static audit of this fork before first use. |
 
@@ -31,12 +32,12 @@ The study of features removed or withheld from the public ARTEX, mainly for safe
 
 ## Branches of this fork
 
-State on 2026-12-23. This section is for people and for AI agents that work on a clone.
+State on 2026-12-25. This section is for people and for AI agents that work on a clone.
 
 | Branch | Content | Review state |
 |---|---|---|
 | `main` | The upstream code at the newest reviewed upstream commit, plus this directory and the notice at the top of `README.md`. No product file differs from upstream. No tool from another fork is added. | This is the audited branch. The audits in this directory cover it, within their stated limits. |
-| `feat/turbo-default-off` | Two product commits on top of `main` at `a0f87cf5`, which holds upstream `f72dd7bb`. Commit `7da2ff84` makes Turbo off by default for new tasks and chats. Commit `a7713020` adds an operator switch that turns Turbo on for the MCP server (`ARTEX_MCP_SERVER_TURBO`) and for `scripts/benchmark/run_bench.py` (`--turbo`). | Not part of an audit. Agents wrote and reviewed both commits, and no human checked them. On 2026-12-25 the branch passed `go build`, `go vet` and the Go tests of the packages `cmd/artex-mcp-server`, `intercept`, `db` and `server` with the race detector, and the Python tests in `scripts/benchmark`, in an isolated VM. The web tests and the other Go test packages did not run. |
+| `feat/turbo-default-off` | Two product commits on top of `main` at `a0f87cf5`, which holds upstream `f72dd7bb`. The branch does not contain the upstream commits after `f72dd7bb`. Commit `7da2ff84` makes Turbo off by default for new tasks and chats. Commit `a7713020` adds an operator switch that turns Turbo on for the MCP server (`ARTEX_MCP_SERVER_TURBO`) and for `scripts/benchmark/run_bench.py` (`--turbo`). | Not part of an audit. Agents wrote and reviewed both commits, and no human checked them. On 2026-12-25 the branch passed `go build`, `go vet` and the Go tests of the packages `cmd/artex-mcp-server`, `intercept`, `db` and `server` with the race detector, and the Python tests in `scripts/benchmark`, in an isolated VM. The web tests and the other Go test packages did not run. |
 | `security-audit/2026-12-17` | An old work branch of the first audit. `main` contains all of it. | Superseded. Use `main`. |
 | `audit/<date>_<commit>` | A work branch of one audit, if present. It changes only this directory. | Merged into `main` when the audit is done. |
 
@@ -56,20 +57,21 @@ The folder names use the upstream commit id of the code that the agents read. Th
 |---|---|---|
 | `2026-12-17_e9d4217e/` | `e9d4217e` | The fork's `main` was this upstream commit itself. |
 | `2026-12-17_9c5069c6/` | `9c5069c6` | Tag `audited/2026-12-17_9c5069c6` on the merge commit `b267809c` |
-| `2026-12-22_f72dd7bb/` | `f72dd7bb` | Merge commit `c4b03d79` on `main` |
+| `2026-12-22_f72dd7bb/` | `f72dd7bb` | Tag `audited/2026-12-22_f72dd7bb` on the merge commit `c4b03d79` |
+| `2026-12-25_fbcf8cb4/` | `fbcf8cb4` | Merge commit `12025b67` on `main` |
 
 Apart from the audited code, the fork's `main` adds only this directory and the notice at the top of `README.md`. To check this on a checkout of `main`, run the command below. It must print nothing:
 
 ```
-git diff --stat f72dd7bb HEAD -- . ':!security-audit' ':!README.md'
+git diff --stat fbcf8cb4 HEAD -- . ':!security-audit' ':!README.md'
 ```
 
-Then run `git diff f72dd7bb HEAD -- README.md`. It must show only the added notice at the top.
+Then run `git diff fbcf8cb4 HEAD -- README.md`. It must show only the added notice at the top.
 
 The script `verify-fork.sh` in this directory does both checks in one step. It also checks that the fork contains the audited commit, and that the commit is in `upstream/main` if you have that remote. It uses only git and standard shell tools, and it runs no repository code. Run it from the repository root:
 
 ```
-sh security-audit/verify-fork.sh f72dd7bb
+sh security-audit/verify-fork.sh fbcf8cb4
 ```
 
 It ends with `RESULT: PASS` or `RESULT: FAIL`.
